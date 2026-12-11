@@ -3,15 +3,18 @@ import type {
   TimeWindow,
 } from "@kalaido/client/kalaidoscope/chat";
 import type { SnapshotEdit } from "@kalaido/client/kalaidoscope/projections";
+import { useAutoScroll } from "@kalaido/hooks/use-auto-scroll";
 import type { KalaidoChatController } from "@kalaido/hooks/use-kalaido-chat";
 import { PaneHeader } from "@kalaido/primitives/layout/page-primitives";
 import { cn } from "@kalaido/primitives/lib/css-utils";
+import { Button } from "@kalaido/primitives/shadcn/button";
+import { ArrowDownIcon } from "@phosphor-icons/react";
 import {
   forwardRef,
   type ReactNode,
   useCallback,
-  useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -131,7 +134,6 @@ export const ChatPanel = forwardRef<ChatPanelHandle, ChatPanelProps>(
     ref,
   ) {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const messagesContainerRef = useRef<HTMLDivElement>(null);
     const [internalInput, setInternalInput] = useState("");
     const input =
       controlledInput !== undefined ? controlledInput : internalInput;
@@ -145,13 +147,22 @@ export const ChatPanel = forwardRef<ChatPanelHandle, ChatPanelProps>(
       enabled: meter !== undefined,
     });
 
-    useEffect(() => {
-      const el = messagesContainerRef.current;
-      if (!el) return;
-      if (chat.messages || trailing) {
-        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-      }
-    }, [chat.messages, trailing]);
+    const scrollContent = useMemo(
+      () => [chat.messages, trailing],
+      [chat.messages, trailing],
+    );
+    const {
+      containerRef: messagesContainerRef,
+      onScroll: handleMessagesScroll,
+      showScrollToEnd,
+      scrollToEnd,
+    } = useAutoScroll({
+      active: true,
+      content: scrollContent,
+      // Far enough from the end to count as "scrolled up a bunch"; nearer
+      // than that the button only appears once new content arrives below.
+      awayThreshold: 160,
+    });
 
     function submit() {
       if (!input.trim() || chat.isLoading || chat.quotaHit) return;
@@ -197,27 +208,40 @@ export const ChatPanel = forwardRef<ChatPanelHandle, ChatPanelProps>(
         )}
       >
         {title && <PaneHeader label={title} />}
-        <div
-          ref={messagesContainerRef}
-          className="flex-1 overflow-y-auto p-4 space-y-3"
-        >
-          <ChatMessages
-            messages={chat.messages}
-            greeting={greeting}
-            pending={chat.isLoading}
-            highlightedEditId={highlightedEditId}
-            edits={edits}
-            onUndoEdit={onUndoEdit}
-            onConfirmRegenerate={chat.confirmRegenerate}
-            onCancelRegenerate={chat.cancelRegenerate}
-            onConfirmFullRewrite={chat.confirmFullRewrite}
-            onCancelFullRewrite={chat.cancelFullRewrite}
-            onConfirmContext={handleConfirmContext}
-            onCancelContext={chat.cancelContext}
-            messageActions={messageActions}
-            actionsVisibleFor={actionsVisibleFor}
-          />
-          {trailing}
+        <div className="relative flex-1 min-h-0">
+          <div
+            ref={messagesContainerRef}
+            onScroll={handleMessagesScroll}
+            className="h-full overflow-y-auto p-4 space-y-3"
+          >
+            <ChatMessages
+              messages={chat.messages}
+              greeting={greeting}
+              pending={chat.isLoading}
+              highlightedEditId={highlightedEditId}
+              edits={edits}
+              onUndoEdit={onUndoEdit}
+              onConfirmRegenerate={chat.confirmRegenerate}
+              onCancelRegenerate={chat.cancelRegenerate}
+              onConfirmFullRewrite={chat.confirmFullRewrite}
+              onCancelFullRewrite={chat.cancelFullRewrite}
+              onConfirmContext={handleConfirmContext}
+              onCancelContext={chat.cancelContext}
+              messageActions={messageActions}
+              actionsVisibleFor={actionsVisibleFor}
+            />
+            {trailing}
+          </div>
+          {showScrollToEnd && (
+            <Button
+              size="sm"
+              onClick={scrollToEnd}
+              className="absolute right-4 bottom-4 z-10 bg-surface-2"
+            >
+              <ArrowDownIcon />
+              Skip to end
+            </Button>
+          )}
         </div>
 
         {!hideContextBar && context !== undefined && onContextChange && (
