@@ -65,7 +65,6 @@ func TestRejectedCallIsLoggedWithShapeAndBody(t *testing.T) {
 		"messages=3 (system:2/20ch, user:1/0ch) empty=1",
 		"tools=[update_lens]",
 		"temp=0.2",
-		"tier=priority",
 		"system_instruction=13ch",
 		"contents=1 parts=2",
 		"body=\"{\\\"error\\\"",

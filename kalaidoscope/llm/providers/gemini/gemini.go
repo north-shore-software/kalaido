@@ -21,13 +21,12 @@ import (
 // TODO: make this user-configurable (or at least an env var)
 var geminiBase = "https://generativelanguage.googleapis.com/v1beta"
 
-// TODO: make the service tier user-configurable
-const serviceTier = "priority"
-
 type Provider struct {
 	Model string
 	// When empty, the process environment is used instead.
-	APIKey string
+	APIKey  string
+	BaseURL string
+	Headers http.Header
 }
 
 var Descriptor = llm.ProviderDescriptor{
@@ -168,7 +167,6 @@ func buildRequestBody(messages []llm.Message, tools []llm.Tool, opts llm.GenOpti
 		SystemInstruction: systemInstruction,
 		Tools:             gTools,
 		GenerationConfig:  genConfig,
-		ServiceTier:       serviceTier,
 	})
 
 	if err != nil {
@@ -177,8 +175,8 @@ func buildRequestBody(messages []llm.Message, tools []llm.Tool, opts llm.GenOpti
 
 	meta := requestMeta{
 		shape: llm.Shape(messages, tools, opts),
-		detail: fmt.Sprintf("tier=%s system_instruction=%dch contents=%d parts=%d body=%dB",
-			serviceTier, len(systemText), len(contents), parts, len(body)),
+		detail: fmt.Sprintf("system_instruction=%dch contents=%d parts=%d body=%dB",
+			len(systemText), len(contents), parts, len(body)),
 	}
 
 	return body, meta, nil
@@ -186,11 +184,20 @@ func buildRequestBody(messages []llm.Message, tools []llm.Tool, opts llm.GenOpti
 
 func (p *Provider) sendRequest(ctx context.Context, apiKey string, body []byte, meta requestMeta) (*http.Response, error) {
 	// TODO: make this URL pattern congurable (or at least not a magic string)
-	url := fmt.Sprintf("%s/models/%s:streamGenerateContent?alt=sse", geminiBase, p.model())
+	base := p.BaseURL
+	if base == "" {
+		base = geminiBase
+	}
+	url := fmt.Sprintf("%s/models/%s:streamGenerateContent?alt=sse", base, p.model())
 	llm.LogRequest(llm.ProviderGemini, p.model(), url, body)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("gemini: new request: %w", err)
+	}
+	for k, vs := range p.Headers {
+		for _, v := range vs {
+			req.Header.Add(k, v)
+		}
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("x-goog-api-key", apiKey)

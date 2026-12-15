@@ -36,7 +36,6 @@ type geminiRequest struct {
 	SystemInstruction *geminiContent          `json:"systemInstruction,omitempty"`
 	Tools             []geminiTool            `json:"tools,omitempty"`
 	GenerationConfig  *geminiGenerationConfig `json:"generationConfig,omitempty"`
-	ServiceTier       string                  `json:"service_tier,omitempty"`
 }
 
 type geminiCandidate struct {
